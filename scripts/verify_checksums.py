@@ -50,6 +50,54 @@ COVERED_FILES = [
 ]
 
 
+# Generated manuscript artifacts that must appear in COVERED_FILES and in the
+# manifest. manuscript/figures/print/*.pdf and the figure SVGs are deliberately
+# not scanned: print PDFs are release artifacts but are not part of this manifest.
+GENERATED_GLOBS = [
+    "manuscript/tables/*.md",
+    "manuscript/tables/*.csv",
+    "manuscript/figures/*.csv",
+]
+
+
+def generated_files(root: Path = ROOT) -> list[str]:
+    """Return the generated tables and figure CSVs found under ``root``."""
+    found: set[str] = set()
+    for pattern in GENERATED_GLOBS:
+        for path in root.glob(pattern):
+            if path.is_file():
+                found.add(path.relative_to(root).as_posix())
+    return sorted(found)
+
+
+def check_coverage(
+    root: Path = ROOT,
+    target: Path = CHECKSUM_FILE,
+) -> list[str]:
+    """List generated files missing from COVERED_FILES or from the manifest.
+
+    Each message names the file and the place or places to update. An empty
+    list means every generated table and figure CSV is in both lists.
+    """
+    covered_set = set(COVERED_FILES)
+    manifest_set: set[str] = set()
+    if target.is_file():
+        manifest_set = set(parse_checksums(target.read_text(encoding="utf-8")))
+    problems: list[str] = []
+    for relative in generated_files(root):
+        missing = []
+        if relative not in covered_set:
+            missing.append("COVERED_FILES in scripts/verify_checksums.py")
+        if relative not in manifest_set:
+            missing.append("reproducibility/checksums.sha256")
+        if missing:
+            problems.append(
+                f"UNCOVERED {relative}: add it to " + " and ".join(missing)
+                + " (the manifest is rewritten with python scripts/verify_checksums.py --write)"
+            )
+    return problems
+
+
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
