@@ -142,8 +142,11 @@ these scripts.
 ## 6. Build the frame from source metadata (optional, network required)
 
 ```powershell
-python scripts/fetch_citations.py
-python scripts/build_frame.py
+python scripts/fetch_citations.py `
+  --paper evalplus=arXiv:2305.01210 `
+  --paper swebenchplus=arXiv:2410.06992 `
+  --out tmp/raw_refresh
+python scripts/build_frame.py --raw-dir tmp/raw_refresh --out tmp/frame_refresh
 ```
 
 This step is not needed to verify the pilot. It requires Semantic Scholar API
@@ -153,13 +156,27 @@ documented protocol amendment.
 
 ## 7. Draw the feasibility cohort (optional)
 
+Run from the repository root. This draw uses the frozen frame and does not need network access.
+
 ```powershell
-python scripts/sample_frame.py --design feasibility
+python scripts/sample_frame.py --design feasibility `
+  --frame data/citation_frame_2666.csv `
+  --out tmp/cohort_check.csv `
+  --seed 20261113
 ```
 
-The committed cohort has seed `20261113` and 335 records. Re-running with the same
-seed and frozen frame should reproduce the same draw. The cohort was not coded and
-is not used in any result.
+The scratch CSV should contain the same 335 records as the committed cohort.
+Compare the identifiers in PowerShell:
+
+```powershell
+$expected = (Import-Csv data/cohort_feasibility.csv).cluster_id
+$actual = (Import-Csv tmp/cohort_check.csv).cluster_id
+Compare-Object -ReferenceObject $expected -DifferenceObject $actual
+```
+
+No output means the IDs match. Both lists should contain 335 entries. If the
+scratch file already exists, use a new filename under `tmp/` in both commands.
+The cohort was not coded and is not used in any result.
 
 ## Expected repository state
 
